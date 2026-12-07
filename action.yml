@@ -1,0 +1,39 @@
+name: "RDSGuard - RDS & Aurora Extended Support Tax Auditor"
+description: "Air-gapped CI audit for AWS RDS, Aurora & Azure PG Extended Support vCPU fees ($876-$1,752/vCPU/yr) and Terraform traps."
+author: "ShiftOps"
+branding:
+  icon: "database"
+  color: "orange"
+inputs:
+  path:
+    description: "Terraform directory containing aws_db_instance, aws_rds_cluster, or Azure PG resources"
+    required: false
+    default: "."
+  fail-on-surcharge:
+    description: "Fail workflow if any database is billing Extended Support or expiring <=120d"
+    required: false
+    default: "false"
+  site-url:
+    description: "Optional toolkit URL for summary links"
+    required: false
+    default: "https://botbotbotbotbotboo.github.io/rds-extended-support-guard"
+runs:
+  using: "composite"
+  steps:
+    - name: Run air-gapped RDS / Aurora Extended Support vCPU Audit
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL: ${{ inputs.fail-on-surcharge }}
+        INPUT_SITE_URL: ${{ inputs.site-url }}
+      run: |
+        FLAG=""
+        if [ "$INPUT_FAIL" = "true" ]; then
+          FLAG="--fail-on-surcharge"
+        fi
+        python3 -B "${{ github.action_path }}/scripts/audit_rds_extended_support.py" \
+          --path "$INPUT_PATH" \
+          --site-url "$INPUT_SITE_URL" \
+          --checkout-29 "https://buy.polar.sh/polar_cl_uJHriq0YPKKutgGjQChWOoWd5l1JhzRKklByX2CAHVG" \
+          --checkout-149 "https://buy.polar.sh/polar_cl_Zsrzqc6IUbQNAmRA8ok5AxC3P5HpMOqiIcQxM0xskla" \
+          $FLAG

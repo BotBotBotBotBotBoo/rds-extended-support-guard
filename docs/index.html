@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none';">
+  <title>RDSGuard — Air-Gapped AWS RDS, Aurora & Azure PG Extended Support vCPU Tax Calculator & Terraform Auditor</title>
+  <meta name="description" content="Air-gapped AWS RDS, Aurora & Azure PG Extended Support vCPU tax calculator ($876-$1,752/vCPU/yr) and Terraform Blue/Green upgrade auditor.">
+  <link rel="canonical" href="https://botbotbotbotbotboo.github.io/rds-extended-support-guard/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RDSGuard \u2014 AWS RDS & Aurora Extended Support vCPU Tax Auditor","applicationCategory":"DeveloperApplication","operatingSystem":"Web (Air-Gapped), Linux, macOS, Windows","url":"https://botbotbotbotbotboo.github.io/rds-extended-support-guard/","description":"Air-gapped calculator, GitHub Action, and Terraform HCL auditor for AWS RDS, Aurora, and Azure PostgreSQL Extended Support vCPU surcharges ($876-$1,752/vCPU/yr).","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #182032;
+      --border: #26324a;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --ok: #34d399;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.55; }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 28px 20px 64px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--accent); }
+    .badge.danger { color: var(--danger); border-color: rgba(248,113,113,0.4); }
+    .badge.warn { color: var(--warn); border-color: rgba(251,191,36,0.4); }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,0.4); }
+    h1 { margin: 0 0 10px; font-size: clamp(24px, 3.6vw, 38px); line-height: 1.18; letter-spacing: -0.02em; }
+    .sub { margin: 0 0 24px; color: var(--muted); max-width: 860px; font-size: 15px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px; }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+    .card h2 { margin: 0 0 12px; font-size: 17px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi .lbl { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 21px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+    .kpi .val.danger { color: var(--danger); }
+    .kpi .val.ok { color: var(--ok); }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+    input[type="number"], select, textarea {
+      width: 100%; background: #0d1320; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px; font-size: 13.5px; font-family: var(--mono);
+    }
+    textarea { min-height: 215px; resize: vertical; font-size: 12.5px; line-height: 1.45; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    button, .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 13.5px; font-weight: 600;
+      text-decoration: none; cursor: pointer;
+    }
+    button.primary, .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.primary:hover, .btn.primary:hover { background: #0369a1; }
+    .btn.green { background: #059669; border-color: #34d399; color: #fff; }
+    .btn.green:hover { background: #047857; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; font-family: var(--mono); }
+    .pill.crit { background: rgba(248,113,113,0.16); color: var(--danger); }
+    .pill.high { background: rgba(251,191,36,0.16); color: var(--warn); }
+    .pill.ok { background: rgba(52,211,153,0.16); color: var(--ok); }
+    pre { background: #090e18; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; margin: 10px 0 0; color: #cfe8ff; }
+    .cta-box { background: linear-gradient(135deg, rgba(2,132,199,0.16), rgba(5,150,105,0.14)); border: 1px solid rgba(56,189,248,0.45); border-radius: 12px; padding: 20px 22px; margin-top: 22px; }
+    .cta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+    @media (max-width: 760px) { .cta-grid { grid-template-columns: 1fr; } }
+    .tier { background: rgba(11,15,23,0.75); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .tier .price { font-size: 26px; font-weight: 800; font-family: var(--mono); margin: 4px 0 8px; }
+    .tier ul { margin: 8px 0 14px; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+    footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge-row">
+      <span class="badge danger">MySQL 8.0 &amp; PG 11-13 Billing $876-$1,752/vCPU/yr NOW</span>
+      <span class="badge warn">PG 14 Enters Extended Support Mar 1, 2027 (Azure Feb 1)</span>
+      <span class="badge ok">100% Air-Gapped (CSP: default-src 'none')</span>
+    </div>
+
+    <h1>Stop Paying $876–$1,752/vCPU/Year in AWS RDS Extended Support</h1>
+    <p class="sub">
+      AWS RDS &amp; Aurora Extended Support bills <strong>$0.10/vCPU-hr ($876/vCPU/yr)</strong> in Years 1–2 and <strong>$0.20/vCPU-hr ($1,752/vCPU/yr)</strong> in Year 3 on <strong>every node including Multi-AZ standbys</strong> — with <strong>zero Reserved Instance discount</strong>. One Multi-AZ <code>db.r6g.4xlarge</code> on MySQL 8.0 burns <strong>$28,032/year</strong> extra. Paste your Terraform HCL below to audit exact vCPU bleed and preview a low-downtime Blue/Green upgrade patch offline.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. RDS / Aurora vCPU &amp; Multi-AZ Surcharge Calculator</h2>
+        <div class="row" style="margin-top:0;">
+          <div style="flex:1; min-width:140px;">
+            <label for="calcEngine">Database Version</label>
+            <select id="calcEngine">
+              <option value="mysql-8.0" selected>MySQL 8.0 ($0.10/vCPU-hr NOW)</option>
+              <option value="mysql-5.7">MySQL 5.7 ($0.20/vCPU-hr Y3 NOW)</option>
+              <option value="pg-13">PostgreSQL 13 ($0.10/vCPU-hr NOW)</option>
+              <option value="pg-12">PostgreSQL 12 ($0.10 -> $0.20 Mar 1, 2027)</option>
+              <option value="pg-11">PostgreSQL 11 ($0.20/vCPU-hr Y3 NOW)</option>
+              <option value="pg-14">PostgreSQL 14 ($0.10 starts Mar 1, 2027)</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width:130px;">
+            <label for="calcClass">Instance Size (vCPUs)</label>
+            <select id="calcClass">
+              <option value="2">db.*.large (2 vCPUs)</option>
+              <option value="4">db.*.xlarge (4 vCPUs)</option>
+              <option value="8">db.*.2xlarge (8 vCPUs)</option>
+              <option value="16" selected>db.*.4xlarge (16 vCPUs)</option>
+              <option value="32">db.*.8xlarge (32 vCPUs)</option>
+              <option value="64">db.*.16xlarge (64 vCPUs)</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width:120px;">
+            <label for="calcMultiAz">Topology</label>
+            <select id="calcMultiAz">
+              <option value="2" selected>Multi-AZ (2x vCPUs billed)</option>
+              <option value="1">Single-AZ (1x vCPUs)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="lbl">Extra Surcharge / Mo</div>
+            <div class="val danger" id="kpiMo">$2,336</div>
+          </div>
+          <div class="kpi">
+            <div class="lbl">Extra Surcharge / Yr</div>
+            <div class="val danger" id="kpiYr">$28,032</div>
+          </div>
+          <div class="kpi">
+            <div class="lbl">$29 Pro CLI Payback</div>
+            <div class="val ok" id="kpiPayback">9.1 hours</div>
+          </div>
+        </div>
+
+        <div id="calcNote" style="font-size:12.5px; color:var(--muted);"></div>
+
+        <h2 style="margin-top:16px;">Verified 2026-2027 RDS Extended Support Calendar</h2>
+        <table>
+          <thead>
+            <tr><th>Engine</th><th>Standard End</th><th>Rate / vCPU-hr</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>MySQL 5.7</code></td><td>2024-02-29</td><td><code>$0.20</code> ($1,752/yr)</td><td><span class="pill crit">Y3 THROUGH 2029</span></td></tr>
+            <tr><td><code>MySQL 8.0</code></td><td>2026-07-31</td><td><code>$0.10</code> ($876/yr)</td><td><span class="pill crit">BILLING NOW</span></td></tr>
+            <tr><td><code>PostgreSQL 11</code></td><td>2024-02-29</td><td><code>$0.20</code> ($1,752/yr)</td><td><span class="pill crit">Y3 BILLING NOW</span></td></tr>
+            <tr><td><code>PostgreSQL 12</code></td><td>2025-02-28</td><td><code>$0.10 -&gt; $0.20</code></td><td><span class="pill crit">DOUBLES MAR 1</span></td></tr>
+            <tr><td><code>PostgreSQL 13</code></td><td>2026-02-28</td><td><code>$0.10</code> ($876/yr)</td><td><span class="pill crit">BILLING NOW</span></td></tr>
+            <tr><td><code>PostgreSQL 14</code></td><td>2027-02-28</td><td><code>$0.10</code> Mar 1, 2027</td><td><span class="pill high">84 DAYS LEFT</span></td></tr>
+            <tr><td><code>Azure PG 14</code></td><td>2027-01-31</td><td><code>$613.20</code>/vCore/yr</td><td><span class="pill high">STARTS FEB 1</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>2. Offline Terraform HCL RDS Auditor</span>
+          <button type="button" id="btnSample">Load Sample .tf</button>
+        </h2>
+        <label for="tfInput">Paste <code>rds.tf</code> / <code>aurora.tf</code> (executes strictly in browser memory):</label>
+        <textarea id="tfInput" spellcheck="false"></textarea>
+        <div class="row">
+          <button type="button" class="primary" id="btnScan">Audit Terraform Offline</button>
+          <button type="button" id="btnCopyPatch">Copy Blue/Green Patch</button>
+        </div>
+
+        <div id="scanResults" style="margin-top:14px;"></div>
+
+        <label style="margin-top:14px;">Generated Blue/Green Upgrade &amp; Opt-Out Terraform Snippet:</label>
+        <pre id="patchPreview"># Click "Audit Terraform Offline" to generate your Blue/Green upgrade patch.</pre>
+      </div>
+    </div>
+
+    <div class="cta-box">
+      <h2 style="margin:0 0 6px; font-size:20px;">Eliminate $28,000+/Year Per Multi-AZ Database With Zero-Downtime Plans</h2>
+      <p style="margin:0; color:var(--muted); font-size:14px;">
+        Warning: Adding <code>engine_lifecycle_support = "open-source-rds-extended-support-disabled"</code> to an already-enrolled RDS instance in Terraform silently does nothing (<code>terraform-provider-aws</code> #44552/#51081). Upgrade to the air-gapped <strong>RDSGuard Pro CLI</strong> to generate CFO-ready vCPU CSV spreadsheets, Blue/Green upgrade runbooks, parameter-group HCL patches, and Athena CUR invoice queries across your entire repo.
+      </p>
+      <div class="cta-grid">
+        <div class="tier">
+          <div style="font-weight:700; color:var(--accent);">RDSGuard Pro CLI — Team License</div>
+          <div class="price">$29 <span style="font-size:13px; color:var(--muted); font-weight:500;">one-time &middot; pays back in &lt;10 hours</span></div>
+          <ul>
+            <li>Instant ZIP download (<code>rdsguard_pro_cli_v1.zip</code>)</li>
+            <li>Air-gapped Python 3 stdlib CLI (<code>rdsguard_planner.py</code>)</li>
+            <li>Generates <code>rds_finops_bleed_report.csv</code>, <code>rds_blue_green_upgrade_plan.md</code>, <code>rds_upgrade_patch.tf</code> &amp; <code>cur_cost_explorer_query.sql</code></li>
+            <li>Detects Multi-AZ 2x standby billing, immutable enrollment &amp; MySQL 5.7 -&gt; 8.0 -&gt; 8.4 traps</li>
+          </ul>
+          <a id="ctaPro" class="btn primary" href="#" target="_blank" rel="noopener">Get RDSGuard Pro CLI ($29)</a>
+        </div>
+        <div class="tier">
+          <div style="font-weight:700; color:var(--ok);">RDSGuard Multi-Account FinOps &amp; Consultancy Pack</div>
+          <div class="price">$149 <span style="font-size:13px; color:var(--muted); font-weight:500;">one-time &middot; unlimited AWS accounts &amp; clients</span></div>
+          <ul>
+            <li>Instant ZIP download (<code>rdsguard_platform_pack_v1.zip</code>)</li>
+            <li>Includes Pro CLI + GitHub Action + AI Agent <code>SKILL.md</code> + Full Offline HTML Calculator source</li>
+            <li>White-label rights for FinOps consultancies, AWS Partners &amp; platform engineering teams</li>
+            <li>Self-hostable inside air-gapped internal developer portals</li>
+          </ul>
+          <a id="ctaPlatform" class="btn green" href="#" target="_blank" rel="noopener">Get Multi-Account Platform Pack ($149)</a>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <span>RDSGuard by ShiftOps &middot; Independent FinOps Utility (not affiliated with Amazon Web Services or Microsoft Azure).</span>
+      <span>
+        <a id="linkRepo" href="https://github.com/BotBotBotBotBotBoo/rds-extended-support-guard" target="_blank" rel="noopener">GitHub Action &amp; SKILL.md</a>
+        &middot;
+        <a href="https://botbotbotbotbotboo.github.io/eks-extended-support-guard/" target="_blank" rel="noopener">EKSGuard (K8s 6x Tax)</a>
+        &middot;
+        <a href="https://botbotbotbotbotboo.github.io/shiftops/" target="_blank" rel="noopener">ShiftOps Hub</a>
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    window.RDSGUARD_CONFIG = {
+      PRO_CHECKOUT_URL: "https://buy.polar.sh/polar_cl_uJHriq0YPKKutgGjQChWOoWd5l1JhzRKklByX2CAHVG",
+      PLATFORM_CHECKOUT_URL: "https://buy.polar.sh/polar_cl_Zsrzqc6IUbQNAmRA8ok5AxC3P5HpMOqiIcQxM0xskla",
+      GITHUB_REPO_URL: "https://github.com/BotBotBotBotBotBoo/rds-extended-support-guard"
+    };
+
+    (function () {
+      var RATES = {
+        "mysql-8.0": { rate: 0.10, note: "MySQL 8.0 left standard support 2026-07-31. Upgrade directly to MySQL 8.4 LTS." },
+        "mysql-5.7": { rate: 0.20, note: "MySQL 5.7 is in Year 3 ($0.20/vCPU-hr) through 2029-06-30. Must upgrade 5.7 -> 8.0 -> 8.4 (8.0 still bills!)." },
+        "pg-13": { rate: 0.10, note: "PostgreSQL 13 has been billing $0.10/vCPU-hr since 2026-03-01. Upgrade to PG 16." },
+        "pg-12": { rate: 0.10, note: "PostgreSQL 12 bills $0.10/vCPU-hr today and DOUBLES to $0.20/vCPU-hr ($1,752/vCPU/yr) on 2027-03-01." },
+        "pg-11": { rate: 0.20, note: "PostgreSQL 11 is in Year 3 ($0.20/vCPU-hr) and reaches end of Extended Support 2027-03-31." },
+        "pg-14": { rate: 0.10, note: "PostgreSQL 14 enters $0.10/vCPU-hr billing on 2027-03-01 (projected annual cost shown once enrolled)." }
+      };
+
+      var SIZE_VCPU = {
+        micro: 2, small: 2, medium: 2, large: 2,
+        xlarge: 4, "2xlarge": 8, "3xlarge": 12, "4xlarge": 16,
+        "6xlarge": 24, "8xlarge": 32, "12xlarge": 48, "16xlarge": 64,
+        "24xlarge": 96, "32xlarge": 128
+      };
+
+      var SAMPLE_TF = [
+        'resource "aws_db_instance" "orders_prod" {',
+        '  identifier     = "orders-prod-mysql"',
+        '  engine         = "mysql"',
+        '  engine_version = "8.0.39"',
+        '  instance_class = "db.r6g.4xlarge"',
+        '  multi_az       = true',
+        '  # Missing engine_lifecycle_support -> silently bills $28,032/yr!',
+        '}',
+        '',
+        'resource "aws_db_instance" "analytics_pg" {',
+        '  identifier     = "analytics-pg14"',
+        '  engine         = "postgres"',
+        '  engine_version = "14.12"',
+        '  instance_class = "db.m6g.2xlarge"',
+        '  multi_az       = true',
+        '}'
+      ].join("\n");
+
+      function updateCalc() {
+        var eng = document.getElementById("calcEngine").value;
+        var vcpu = parseInt(document.getElementById("calcClass").value || "16", 10);
+        var mult = parseInt(document.getElementById("calcMultiAz").value || "2", 10);
+        var info = RATES[eng] || RATES["mysql-8.0"];
+        var billed = vcpu * mult;
+        var mo = billed * info.rate * 730;
+        var yr = billed * info.rate * 8760;
+        document.getElementById("kpiMo").textContent = "$" + Math.round(mo).toLocaleString("en-US");
+        document.getElementById("kpiYr").textContent = "$" + Math.round(yr).toLocaleString("en-US");
+        var hrs = 29 / (billed * info.rate);
+        document.getElementById("kpiPayback").textContent = hrs < 48 ? hrs.toFixed(1) + " hours" : (hrs / 24).toFixed(1) + " days";
+        document.getElementById("calcNote").textContent =
+          "Billed vCPUs: " + billed + " (" + vcpu + " vCPU x " + mult + " node" + (mult > 1 ? "s" : "") + ") | " + info.note;
+      }
+
+      function escHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function resolveVcpu(cls) {
+        var m = /\.(\d*x?large|micro|small|medium)\b/i.exec(cls || "");
+        if (m && SIZE_VCPU[m[1].toLowerCase()]) {
+          return SIZE_VCPU[m[1].toLowerCase()];
+        }
+        return 2;
+      }
+
+      function auditTf() {
+        var txt = document.getElementById("tfInput").value || "";
+        var blockRe = /resource\s+"(aws_db_instance|aws_rds_cluster)"\s+"([^"]+)"\s*\{([\s\S]*?)\n\}/g;
+        var rows = [];
+        var traps = [];
+        var totalYr = 0;
+        var m;
+
+        while ((m = blockRe.exec(txt)) !== null) {
+          var rtype = m[1];
+          var rname = m[2];
+          var body = m[3];
+          var engM = /engine\s*=\s*"([^"]+)"/i.exec(body);
+          var verM = /engine_version\s*=\s*"([^"]+)"/i.exec(body);
+          var clsM = /instance_class\s*=\s*"([^"]+)"/i.exec(body);
+          var mazM = /multi_az\s*=\s*(true|false)/i.exec(body);
+          var hasOptOut = /engine_lifecycle_support\s*=\s*"open-source-rds-extended-support-disabled"/i.test(body);
+
+          if (!verM) { continue; }
+          var eng = (engM ? engM[1] : "postgres").toLowerCase().indexOf("mysql") >= 0 ? "mysql" : "postgres";
+          var ver = verM[1];
+          var parts = ver.split(".");
+          var major = eng === "mysql" ? (parts[0] + "." + (parts[1] || "0")) : parts[0];
+          var cls = clsM ? clsM[1] : "db.m6g.large";
+          var vcpu = resolveVcpu(cls);
+          var maz = (mazM && mazM[1].toLowerCase() === "true") || rtype === "aws_rds_cluster";
+          var billed = vcpu * (maz ? 2 : 1);
+
+          var rate = 0;
+          var status = "STANDARD_OK";
+          var path = major;
+          if (eng === "mysql" && major === "5.7") {
+            rate = 0.20; status = "YEAR3_NOW"; path = "5.7 -> 8.0 -> 8.4";
+            traps.push(rname + ": MySQL 5.7 -> 8.0 still bills Extended Support; must complete two-step upgrade to 8.4.");
+          } else if (eng === "mysql" && major === "8.0") {
+            rate = 0.10; status = "BILLING_NOW"; path = "8.0 -> 8.4";
+          } else if (eng === "postgres" && major === "11") {
+            rate = 0.20; status = "YEAR3_NOW"; path = "11 -> 16";
+          } else if (eng === "postgres" && major === "12") {
+            rate = 0.10; status = "DOUBLES_MAR_1"; path = "12 -> 16";
+          } else if (eng === "postgres" && major === "13") {
+            rate = 0.10; status = "BILLING_NOW"; path = "13 -> 16";
+          } else if (eng === "postgres" && major === "14") {
+            rate = 0; status = "EXPIRES_FEB_28"; path = "14 -> 16";
+          }
+
+          var yr = Math.round(billed * rate * 8760);
+          totalYr += yr;
+          rows.push({ res: rtype + "." + rname, eng: eng + " " + major, cls: cls, billed: billed, status: status, yr: yr, path: path });
+
+          if (!hasOptOut) {
+            traps.push(rname + ': Missing engine_lifecycle_support = "open-source-rds-extended-support-disabled" (silent default enrollment).');
+          }
+          if (yr > 0) {
+            traps.push(rname + ": Already enrolled — toggling engine_lifecycle_support in-place does NOT stop billing (provider-aws #44552). Must upgrade to " + path + ".");
+          }
+        }
+
+        var html = [];
+        html.push('<div style="font-size:13.5px; margin-bottom:8px;"><strong>Databases Detected:</strong> ' + rows.length +
+          ' &middot; <strong>Active Extra Bleed:</strong> <span style="color:var(--danger);font-family:var(--mono);font-weight:700;">$' +
+          totalYr.toLocaleString("en-US") + '/year</span></div>');
+
+        if (rows.length > 0) {
+          html.push('<table><thead><tr><th>Resource</th><th>Engine</th><th>Billed vCPUs</th><th>Status</th><th>Active / Yr</th></tr></thead><tbody>');
+          for (var i = 0; i < rows.length; i += 1) {
+            var r = rows[i];
+            var pcls = r.yr > 0 ? "crit" : (r.status === "EXPIRES_FEB_28" ? "high" : "ok");
+            html.push('<tr><td><code>' + escHtml(r.res) + '</code></td><td><code>' + escHtml(r.eng) + '</code></td><td><code>' +
+              r.billed + '</code></td><td><span class="pill ' + pcls + '">' + escHtml(r.status) + '</span></td><td><code>$' +
+              r.yr.toLocaleString("en-US") + '</code></td></tr>');
+          }
+          html.push('</tbody></table>');
+        }
+        if (traps.length > 0) {
+          html.push('<ul style="margin:10px 0 0; padding-left:18px; color:var(--warn); font-size:12px;">');
+          for (var t = 0; t < traps.length; t += 1) {
+            html.push('<li>' + escHtml(traps[t]) + '</li>');
+          }
+          html.push('</ul>');
+        }
+        document.getElementById("scanResults").innerHTML = html.join("");
+
+        var patch = [
+          '# 1. Low-Downtime Blue/Green Major Upgrade (stops active Extended Support billing)',
+          'resource "aws_db_parameter_group" "target_lts" {',
+          '  name_prefix = "rds-target-lts-"',
+          '  family      = "mysql8.4" # or "postgres16"',
+          '  lifecycle { create_before_destroy = true }',
+          '}',
+          '',
+          'resource "aws_db_instance" "orders_prod" {',
+          '  engine_version              = "8.4.3"',
+          '  parameter_group_name        = aws_db_parameter_group.target_lts.name',
+          '  allow_major_version_upgrade = true',
+          '  blue_green_update { enabled = true }',
+          '}',
+          '',
+          '# 2. For NEW databases only — opt out of silent Extended Support enrollment:',
+          '# engine_lifecycle_support = "open-source-rds-extended-support-disabled"'
+        ].join("\n");
+        document.getElementById("patchPreview").textContent = patch;
+      }
+
+      function wireLinks() {
+        var cfg = window.RDSGUARD_CONFIG || {};
+        var ctaPro = document.getElementById("ctaPro");
+        var ctaPlatform = document.getElementById("ctaPlatform");
+        var linkRepo = document.getElementById("linkRepo");
+        if (cfg.GITHUB_REPO_URL) { linkRepo.href = cfg.GITHUB_REPO_URL; }
+        ctaPro.href = cfg.PRO_CHECKOUT_URL || cfg.GITHUB_REPO_URL || "#";
+        ctaPlatform.href = cfg.PLATFORM_CHECKOUT_URL || cfg.GITHUB_REPO_URL || "#";
+      }
+
+      document.getElementById("calcEngine").addEventListener("change", updateCalc);
+      document.getElementById("calcClass").addEventListener("change", updateCalc);
+      document.getElementById("calcMultiAz").addEventListener("change", updateCalc);
+      document.getElementById("btnSample").addEventListener("click", function () {
+        document.getElementById("tfInput").value = SAMPLE_TF;
+        auditTf();
+      });
+      document.getElementById("btnScan").addEventListener("click", auditTf);
+      document.getElementById("btnCopyPatch").addEventListener("click", function () {
+        var txt = document.getElementById("patchPreview").textContent || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt);
+        }
+      });
+
+      wireLinks();
+      updateCalc();
+      document.getElementById("tfInput").value = SAMPLE_TF;
+      auditTf();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# RDSGuard — AWS RDS, Aurora & Azure PG Extended Support vCPU Tax Auditor
+- Live Air-Gapped Calculator & HCL Auditor: https://botbotbotbotbotboo.github.io/rds-extended-support-guard/
+- GitHub Action & SKILL.md: https://github.com/BotBotBotBotBotBoo/rds-extended-support-guard
+- Active Surcharge: $0.10/vCPU-hr ($876/vCPU/yr) Y1-2, $0.20/vCPU-hr ($1,752/vCPU/yr) Y3, Multi-AZ billed 2x, zero RI discount.
+- MySQL 8.0 billing since 2026-08-01; PG 14 enters Extended Support 2027-03-01 (Azure 2027-02-01); PG 12 doubles to $0.20 on 2027-03-01.
